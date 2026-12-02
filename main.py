@@ -1,38 +1,34 @@
 import json
 import os
-from pathlib import Path
+import pathlib
+
+BOUND = 140
 
 
-def build():
-    root = Path(__file__).resolve().parent
-
-    def read():
-        return " ".join((root / "entry.txt").read_text(encoding="utf-8").split())
-
-    def spill(text):
-        spot = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-        spot.mkdir(parents=True, exist_ok=True)
-        (spot / "entry.txt").write_bytes((text + "\n").encode("utf-8"))
-
-    return read, spill
+def count_solid(text):
+    total = 0
+    for ch in text:
+        if ch.isprintable() and not ch.isspace():
+            total += 1
+    return total
 
 
-def main():
-    read, spill = build()
-    line = read()
-    if not line:
-        raise SystemExit("nothing to stage")
-    spill(line)
-    stats = {
-        name: fn(line)
-        for name, fn in (
-            ("chars", len),
-            ("tokens", lambda t: len(t.split())),
-        )
-    }
-    stats["verdict"] = "staged" if line else "missing"
-    print(json.dumps(stats))
+def dispatch():
+    den = pathlib.Path(__file__).resolve().parent
+    line = (den / "entry.txt").read_text(encoding="utf-8").strip()
+    solid = count_solid(line)
+    healthy = 1 <= len(line) <= BOUND and solid > 0
+    shelf = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    shelf.mkdir(parents=True, exist_ok=True)
+    (shelf / "entry.txt").write_text(line, encoding="utf-8", newline="\n")
+    print(json.dumps({
+        "health": "good" if healthy else "bad",
+        "span": len(line),
+        "solid": solid,
+        "recipe": "game-pitch-r60",
+        "mode": BOUND,
+    }))
+    return 0
 
 
-if __name__ == "__main__":
-    main()
+raise SystemExit(dispatch())
