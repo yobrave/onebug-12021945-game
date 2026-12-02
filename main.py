@@ -1,20 +1,38 @@
-import sys
+import json
+import os
 from pathlib import Path
 
-PITCH = (
-    "SNOOZE — horror game: your alarm clock gains one extra second of "
-    "consciousness every morning. By day 30 it remembers what you did."
-)
+
+def build():
+    root = Path(__file__).resolve().parent
+
+    def read():
+        return " ".join((root / "entry.txt").read_text(encoding="utf-8").split())
+
+    def spill(text):
+        spot = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+        spot.mkdir(parents=True, exist_ok=True)
+        (spot / "entry.txt").write_bytes((text + "\n").encode("utf-8"))
+
+    return read, spill
 
 
-def emit(path: Path) -> int:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = PITCH.strip()
-    assert payload, "pitch must not be blank"
-    path.write_text(payload, encoding="utf-8")
-    return len(payload)
+def main():
+    read, spill = build()
+    line = read()
+    if not line:
+        raise SystemExit("nothing to stage")
+    spill(line)
+    stats = {
+        name: fn(line)
+        for name, fn in (
+            ("chars", len),
+            ("tokens", lambda t: len(t.split())),
+        )
+    }
+    stats["verdict"] = "staged" if line else "missing"
+    print(json.dumps(stats))
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/output/entry.txt")
-    raise SystemExit(0 if emit(target) > 0 else 1)
+    main()
